@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#4285f4">
+    <title>Personal Assistant</title>
+    
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="manifest.json">
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f5;
+            height: 100vh;
+            overflow: hidden;
+        }
+        
+        .container {
+            display: grid;
+            grid-template-columns: 320px 1fr;
+            height: 100vh;
+        }
+        
+        /* Sidebar */
+        .sidebar {
+            background: white;
+            border-right: 1px solid #e0e0e0;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+        
+        .sidebar-header {
+            padding: 20px;
+            background: #4285f4;
+            color: white;
+        }
+        
+        .sidebar-header h1 {
+            font-size: 20px;
+            margin-bottom: 5px;
+        }
+        
+        .sidebar-header .time {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+        
+        /* Quick Actions */
+        .quick-actions {
+            padding: 15px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+        
+        .quick-actions h2 {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+        }
+        
+        .action-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+        
+        .action-btn {
+            padding: 12px;
+            background: #f0f0f0;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+        }
+        
+        .action-btn:hover {
+            background: #4285f4;
+            color: white;
+            transform: translateY(-2px);
+        }
+        
+        .voice-btn {
+            grid-column: 1 / -1;
+            background: #34a853;
+            color: white;
+            font-weight: 500;
+        }
+        
+        .voice-btn:hover {
+            background: #2d8e47;
+        }
+        
+        .voice-btn.listening {
+            background: #ea4335;
+            animation: pulse 1.5s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        
+        /* Data Display */
+        .data-section {
+            padding: 15px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+        
+        .data-section h3 {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .refresh-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 18px;
+            opacity: 0.6;
+            transition: all 0.2s;
+        }
+        
+        .refresh-btn:hover {
+            opacity: 1;
+            transform: rotate(180deg);
+        }
+        
+        .data-content {
+            font-size: 13px;
+            line-height: 1.6;
+        }
+        
+        .data-item {
+            padding: 8px 0;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        
+        .data-item:last-child {
+            border-bottom: none;
+        }
+        
+        .priority-high { color: #ea4335; font-weight: 500; }
+        .priority-medium { color: #fbbc04; }
+        .priority-low { color: #34a853; }
+        
+        .empty-state {
+            color: #999;
+            font-style: italic;
+            text-align: center;
+            padding: 20px;
+        }
+        
+        /* Main Chat Area */
+        .main {
+            display: flex;
+            flex-direction: column;
+            background: white;
+        }
+        
+        .chat-header {
+            padding: 15px 20px;
+            border-bottom: 1px solid #e0e0e0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .chat-header h2 {
+            font-size: 18px;
+        }
+        
+        .mode-toggle {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .mode-btn {
+            padding: 8px 16px;
+            border: 1px solid #e0e0e0;
+            background: white;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.2s;
+        }
+        
+        .mode-btn.active {
+            background: #4285f4;
+            color: white;
+            border-color: #4285f4;
+        }
+        
+        .chat-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+        }
+        
+        .message {
+            margin-bottom: 20px;
+            max-width: 80%;
+        }
+        
+        .message.user {
+            margin-left: auto;
+            text-align: right;
+        }
+        
+        .message-content {
+            display: inline-block;
+            padding: 12px 16px;
+            border-radius: 12px;
+            background: #f0f0f0;
+            text-align: left;
+        }
+        
+        .message.user .message-content {
+            background: #4285f4;
+            color: white;
+        }
+        
+        .message.assistant .message-content {
+            background: #f0f0f0;
+        }
+        
+        .message-time {
+            font-size: 11px;
+            color: #999;
+            margin-top: 5px;
+        }
+        
+        .chat-input-container {
+            padding: 20px;
+            border-top: 1px solid #e0e0e0;
+        }
+        
+        .input-wrapper {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .chat-input {
+            flex: 1;
+            padding: 12px 16px;
+            border: 1px solid #e0e0e0;
+            border-radius: 24px;
+            font-size: 14px;
+            outline: none;
+        }
+        
+        .chat-input:focus {
+            border-color: #4285f4;
+        }
+        
+        .send-btn {
+            padding: 12px 24px;
+            background: #4285f4;
+            color: white;
+            border: none;
+            border-radius: 24px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        
+        .send-btn:hover {
+            background: #357ae8;
+        }
+        
+        .send-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        
+        /* Loading indicator */
+        .typing-indicator {
+            display: none;
+            padding: 12px 16px;
+            background: #f0f0f0;
+            border-radius: 12px;
+            width: fit-content;
+        }
+        
+        .typing-indicator.active {
+            display: inline-block;
+        }
+        
+        .typing-indicator span {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            background: #999;
+            border-radius: 50%;
+            margin: 0 2px;
+            animation: bounce 1.4s infinite;
+        }
+        
+        .typing-indicator span:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+        
+        .typing-indicator span:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+        
+        @keyframes bounce {
+            0%, 60%, 100% { transform: translateY(0); }
+            30% { transform: translateY(-10px); }
+        }
+        
+        /* Mobile responsive */
+        @media (max-width: 768px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+            
+            .sidebar {
+                display: none;
+            }
+            
+            .sidebar.mobile-open {
+                display: flex;
+                position: fixed;
+                top: 0;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                z-index: 1000;
+            }
+            
+            .menu-btn {
+                display: block;
+            }
+        }
+        
+        .menu-btn {
+            display: none;
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+        }
+        
+        /* Notification badge */
+        .notification-badge {
+            background: #ea4335;
+            color: white;
+            border-radius: 10px;
+            padding: 2px 8px;
+            font-size: 11px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Sidebar -->
+        <div class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <h1>Personal Assistant</h1>
+                <div class="time" id="current-time"></div>
+            </div>
+            
+            <!-- Quick Actions -->
+            <div class="quick-actions">
+                <h2>Quick Actions</h2>
+                <div class="action-grid">
+                    <button class="action-btn" onclick="quickLogSleep()">😴 Log Sleep</button>
+                    <button class="action-btn" onclick="quickLogMeal()">🍽️ Log Meal</button>
+                    <button class="action-btn" onclick="quickAddTask()">✅ Add Task</button>
+                    <button class="action-btn" onclick="quickLogExercise()">💪 Exercise</button>
+                    <button class="action-btn voice-btn" id="voice-btn" onclick="toggleVoiceInput()">
+                        🎤 Voice Input
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Today's Tasks -->
+            <div class="data-section">
+                <h3>
+                    Today's Tasks
+                    <button class="refresh-btn" onclick="refreshData()">↻</button>
+                </h3>
+                <div class="data-content" id="tasks-list">
+                    <div class="empty-state">Loading...</div>
+                </div>
+            </div>
+            
+            <!-- Health Summary -->
+            <div class="data-section">
+                <h3>Health Summary</h3>
+                <div class="data-content" id="health-summary">
+                    <div class="empty-state">Loading...</div>
+                </div>
+            </div>
+            
+            <!-- Today's Calendar -->
+            <div class="data-section">
+                <h3>Today's Schedule</h3>
+                <div class="data-content" id="calendar-events">
+                    <div class="empty-state">Loading...</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Main Chat Area -->
+        <div class="main">
+            <div class="chat-header">
+                <button class="menu-btn" onclick="toggleSidebar()">☰</button>
+                <h2>Chat with Assistant</h2>
+                <div class="mode-toggle">
+                    <button class="mode-btn active" data-mode="assistant">Assistant Mode</button>
+                    <button class="mode-btn" data-mode="gemini">Gemini Chat</button>
+                </div>
+            </div>
+            
+            <div class="chat-container" id="chat-container">
+                <div class="message assistant">
+                    <div class="message-content">
+                        Hi! I'm your personal assistant. I can help you:
+                        <ul style="margin: 10px 0; padding-left: 20px;">
+                            <li>Log sleep, meals, and exercise</li>
+                            <li>Manage your tasks and to-do list</li>
+                            <li>View your calendar and schedule</li>
+                            <li>Optimize your time and habits</li>
+                        </ul>
+                        Try saying: "log sleep 11pm to 7am" or "what should I focus on today?"
+                    </div>
+                    <div class="message-time">Just now</div>
+                </div>
+                
+                <div class="typing-indicator" id="typing-indicator">
+                    <span></span><span></span><span></span>
+                </div>
+            </div>
+            
+            <div class="chat-input-container">
+                <div class="input-wrapper">
+                    <input 
+                        type="text" 
+                        class="chat-input" 
+                        id="chat-input" 
+                        placeholder="Type a message or use voice..."
+                        onkeypress="handleKeyPress(event)"
+                    >
+                    <button class="send-btn" id="send-btn" onclick="sendMessage()">Send</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // ===== CONFIGURATION =====
+        // IMPORTANT: Replace these with your actual values!
+        const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwB3DeaZLKl0XtcVwe-9BrK0KwFIfUVwEB106u-i3Eg_sOpDP6i2Zkpp_eBvhXFaukNdQ/exec'; // From Step 3
+        const GEMINI_API_KEY = 'AIzaSyAZKJbRb7mJ0JnGYw_YtmP_4G6x1XE0crQ'; // Get from aistudio.google.com
+        
+        // ===== STATE =====
+        let conversationHistory = [];
+        let currentMode = 'assistant';
+        let isListening = false;
+        let recognition = null;
+        
+        // ===== INITIALIZATION =====
+        document.addEventListener('DOMContentLoaded', () => {
+            updateTime();
+            setInterval(updateTime, 1000);
+            refreshData();
+            setInterval(refreshData, 300000); // Refresh every 5 minutes
+            
+            // Set up mode toggle
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    currentMode = btn.dataset.mode;
+                });
+            });
+            
+            // Set up speech recognition
+            if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+                const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+                recognition = new SpeechRecognition();
+                recognition.continuous = false;
+                recognition.interimResults = false;
+                recognition.lang = 'en-US';
+                
+                recognition.onresult = (event) => {
+                    const transcript = event.results[0][0].transcript;
+                    document.getElementById('chat-input').value = transcript;
+                    sendMessage();
+                };
+                
+                recognition.onend = () => {
+                    isListening = false;
+                    document.getElementById('voice-btn').classList.remove('listening');
+                    document.getElementById('voice-btn').textContent = '🎤 Voice Input';
+                };
+            }
+        });
+        
+        // ===== UI FUNCTIONS =====
+        function updateTime() {
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('en-US', { 
+                hour: 'numeric', 
+                minute: '2-digit',
+                hour12: true 
+            });
+            const dateStr = now.toLocaleDateString('en-US', { 
+                weekday: 'long',
+                month: 'short',
+                day: 'numeric'
+            });
+            document.getElementById('current-time').textContent = `${timeStr} • ${dateStr}`;
+        }
+        
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('mobile-open');
+        }
+        
+        function toggleVoiceInput() {
+            if (!recognition) {
+                alert('Voice input is not supported in your browser');
+                return;
+            }
+            
+            if (isListening) {
+                recognition.stop();
+            } else {
+                isListening = true;
+                document.getElementById('voice-btn').classList.add('listening');
+                document.getElementById('voice-btn').textContent = '🎤 Listening...';
+                recognition.start();
+            }
+        }
+        
+        // ===== DATA FUNCTIONS =====
+        async function refreshData() {
+            await Promise.all([
+                loadTasks(),
+                loadHealth(),
+                loadCalendar()
+            ]);
+        }
+        
+        async function loadTasks() {
+            try {
+                const response = await fetch(`${APPS_SCRIPT_URL}?action=getTasks`);
+                const data = await response.json();
+                
+                const tasksHtml = data.tasks && data.tasks.length > 0
+                    ? data.tasks.map(task => `
+                        <div class="data-item">
+                            <span class="priority-${task.priority.toLowerCase()}">${task.priority}</span>
+                            ${task.task}
+                            ${task.estimate ? `<br><small>Est: ${task.estimate}</small>` : ''}
+                        </div>
+                    `).join('')
+                    : '<div class="empty-state">No pending tasks</div>';
+                
+                document.getElementById('tasks-list').innerHTML = tasksHtml;
+            } catch (error) {
+                console.error('Error loading tasks:', error);
+                document.getElementById('tasks-list').innerHTML = 
+                    '<div class="empty-state">Error loading tasks</div>';
+            }
+        }
+        
+        async function loadHealth() {
+            try {
+                const response = await fetch(`${APPS_SCRIPT_URL}?action=getHealth`);
+                const data = await response.json();
+                
+                if (data.recentData && data.recentData.length > 0) {
+                    const today = data.recentData[data.recentData.length - 1];
+                    const healthHtml = `
+                        <div class="data-item">
+                            <strong>Last Night's Sleep:</strong><br>
+                            ${today.sleepStart || 'Not logged'} - ${today.sleepEnd || 'Not logged'}
+                            ${today.hours ? `<br>${today.hours} hours` : ''}
+                        </div>
+                        <div class="data-item">
+                            <strong>Meals Today:</strong><br>
+                            ${today.meals || 'Not logged yet'}
+                        </div>
+                        <div class="data-item">
+                            <strong>7-Day Average:</strong><br>
+                            ${data.averageSleep} hours of sleep
+                        </div>
+                    `;
+                    document.getElementById('health-summary').innerHTML = healthHtml;
+                } else {
+                    document.getElementById('health-summary').innerHTML = 
+                        '<div class="empty-state">No health data yet</div>';
+                }
+            } catch (error) {
+                console.error('Error loading health:', error);
+                document.getElementById('health-summary').innerHTML = 
+                    '<div class="empty-state">Error loading health data</div>';
+            }
+        }
+        
+        async function loadCalendar() {
+            try {
+                const response = await fetch(`${APPS_SCRIPT_URL}?action=getCalendar`);
+                const data = await response.json();
+                
+                const eventsHtml = data.events && data.events.length > 0
+                    ? data.events.map(event => {
+                        const startTime = new Date(event.start).toLocaleTimeString('en-US', {
+                            hour: 'numeric',
+                            minute: '2-digit',
+                            hour12: true
+                        });
+                        return `
+                            <div class="data-item">
+                                <strong>${startTime}</strong> - ${event.title}
+                                ${event.location ? `<br><small>📍 ${event.location}</small>` : ''}
+                            </div>
+                        `;
+                    }).join('')
+                    : '<div class="empty-state">No events today</div>';
+                
+                document.getElementById('calendar-events').innerHTML = eventsHtml;
+            } catch (error) {
+                console.error('Error loading calendar:', error);
+                document.getElementById('calendar-events').innerHTML = 
+                    '<div class="empty-state">Error loading calendar</div>';
+            }
+        }
+        
+        // ===== QUICK ACTION FUNCTIONS =====
+        async function quickLogSleep() {
+            const start = prompt('What time did you go to sleep? (e.g., 11pm, 11:30pm)');
+            if (!start) return;
+            
+            const end = prompt('What time did you wake up? (e.g., 7am, 7:30am)');
+            if (!end) return;
+            
+            try {
+                const response = await fetch(APPS_SCRIPT_URL, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        action: 'logSleep',
+                        start: start,
+                        end: end
+                    })
+                });
+                
+                const data = await response.json();
+                addMessage('user', `Log sleep: ${start} - ${end}`);
+                addMessage('assistant', data.message);
+                refreshData();
+            } catch (error) {
+                alert('Error logging sleep: ' + error.message);
+            }
+        }
+        
+        async function quickLogMeal() {
+            const description = prompt('What did you eat? (optional)');
+            
+            try {
+                const response = await fetch(APPS_SCRIPT_URL, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        action: 'logMeal',
+                        time: new Date().toLocaleTimeString('en-US', {hour: '2-digit', minute:'2-digit'}),
+                        description: description || ''
+                    })
+                });
+                
+                const data = await response.json();
+                addMessage('user', 'Log meal');
+                addMessage('assistant', data.message);
+                refreshData();
+            } catch (error) {
+                alert('Error logging meal: ' + error.message);
+            }
+        }
+        
+        async function quickAddTask() {
+            const task = prompt('What task do you want to add?');
+            if (!task) return;
+            
+            const priority = prompt('Priority? (High/Medium/Low)', 'Medium');
+            
+            try {
+                const response = await fetch(APPS_SCRIPT_URL, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        action: 'addTask',
+                        task: task,
+                        priority: priority
+                    })
+                });
+                
+                const data = await response.json();
+                addMessage('user', `Add task: ${task}`);
+                addMessage('assistant', data.message);
+                refreshData();
+            } catch (error) {
+                alert('Error adding task: ' + error.message);
+            }
+        }
+        
+        async function quickLogExercise() {
+            const exercise = prompt('What exercise did you do?');
+            if (!exercise) return;
+            
+            const duration = prompt('How long? (optional, e.g., 30 min)');
+            
+            try {
+                const response = await fetch(APPS_SCRIPT_URL, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        action: 'logExercise',
+                        exercise: exercise,
+                        duration: duration || ''
+                    })
+                });
+                
+                const data = await response.json();
+                addMessage('user', `Log exercise: ${exercise}`);
+                addMessage('assistant', data.message);
+                refreshData();
+            } catch (error) {
+                alert('Error logging exercise: ' + error.message);
+            }
+        }
+        
+        // ===== CHAT FUNCTIONS =====
+        function handleKeyPress(event) {
+            if (event.key === 'Enter') {
+                sendMessage();
+            }
+        }
+        
+        async function sendMessage() {
+            const input = document.getElementById('chat-input');
+            const message = input.value.trim();
+            
+            if (!message) return;
+            
+            // Add user message to chat
+            addMessage('user', message);
+            input.value = '';
+            
+            // Show typing indicator
+            document.getElementById('typing-indicator').classList.add('active');
+            
+            try {
+                if (currentMode === 'assistant') {
+                    await processAssistantMessage(message);
+                } else {
+                    await processGeminiMessage(message);
+                }
+            } catch (error) {
+                addMessage('assistant', '❌ Error: ' + error.message);
+            }
+            
+            // Hide typing indicator
+            document.getElementById('typing-indicator').classList.remove('active');
+        }
+        
+        async function processAssistantMessage(message) {
+            // Get current context
+            const contextResponse = await fetch(`${APPS_SCRIPT_URL}?action=getContext`);
+            const context = await contextResponse.json();
+            
+            // Build system prompt with context
+            const systemPrompt = `You are a personal time management and health optimization assistant.
+
+CURRENT CONTEXT:
+- Time: ${new Date().toLocaleString()}
+- Pending Tasks: ${context.summary.pendingTasks}
+- Today's Events: ${context.summary.upcomingEvents}
+- Average Sleep: ${context.summary.averageSleep} hours
+
+CAPABILITIES:
+When the user wants to log data or perform actions, respond with ACTION commands:
+- LOG_SLEEP: [start] [end] - Log sleep times
+- LOG_MEAL: [time] [description] - Log a meal
+- LOG_EXERCISE: [exercise] [duration] - Log exercise
+- ADD_TASK: [task] [priority] - Add a task
+- COMPLETE_TASK: [task] - Mark task as done
+
+For queries and advice, respond naturally with helpful information.
+
+Examples:
+User: "log sleep 11pm to 7am"
+Assistant: ACTION: LOG_SLEEP 11pm 7am
+
+User: "what should I focus on today?"
+Assistant: Based on your ${context.summary.pendingTasks} pending tasks and ${context.summary.upcomingEvents} events today, I'd suggest...`;
+
+            // Call Gemini API
+            const geminiResponse = await fetch(
+                `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_API_KEY}`,
+                {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        contents: [{
+                            parts: [{
+                                text: systemPrompt + '\n\nUser: ' + message
+                            }]
+                        }]
+                    })
+                }
+            );
+            
+            const geminiData = await geminiResponse.json();
+            const response = geminiData.candidates[0].content.parts[0].text;
+            
+            // Check for ACTION commands
+            if (response.includes('ACTION:')) {
+                await executeAction(response, message);
+            } else {
+                addMessage('assistant', response);
+            }
+        }
+        
+        async function executeAction(response, originalMessage) {
+            const actionMatch = response.match(/ACTION: (\w+)(.*)/);
+            if (!actionMatch) {
+                addMessage('assistant', response);
+                return;
+            }
+            
+            const [, action, params] = actionMatch;
+            const parts = params.trim().split(' ');
+            
+            try {
+                let result;
+                switch (action) {
+                    case 'LOG_SLEEP':
+                        result = await fetch(APPS_SCRIPT_URL, {
+                            method: 'POST',
+                            body: JSON.stringify({
+                                action: 'logSleep',
+                                start: parts[0],
+                                end: parts[1]
+                            })
+                        });
+                        break;
+                    case 'LOG_MEAL':
+                        result = await fetch(APPS_SCRIPT_URL, {
+                            method: 'POST',
+                            body: JSON.stringify({
+                                action: 'logMeal',
+                                time: parts[0],
+                                description: parts.slice(1).join(' ')
+                            })
+                        });
+                        break;
+                    case 'ADD_TASK':
+                        result = await fetch(APPS_SCRIPT_URL, {
+                            method: 'POST',
+                            body: JSON.stringify({
+                                action: 'addTask',
+                                task: parts.slice(0, -1).join(' '),
+                                priority: parts[parts.length - 1]
+                            })
+                        });
+                        break;
+                }
+                
+                const data = await result.json();
+                addMessage('assistant', data.message);
+                refreshData();
+            } catch (error) {
+                addMessage('assistant', '❌ Error executing action: ' + error.message);
+            }
+        }
+        
+        async function processGeminiMessage(message) {
+            // Simple Gemini chat without assistant context
+            const geminiResponse = await fetch(
+                `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_API_KEY}`,
+                {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        contents: [{
+                            parts: [{text: message}]
+                        }]
+                    })
+                }
+            );
+            
+            const data = await geminiResponse.json();
+            const response = data.candidates[0].content.parts[0].text;
+            addMessage('assistant', response);
+        }
+        
+        function addMessage(sender, text) {
+            const container = document.getElementById('chat-container');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${sender}`;
+            
+            const time = new Date().toLocaleTimeString('en-US', {
+                hour: 'numeric',
+                minute: '2-digit',
+                hour12: true
+            });
+            
+            messageDiv.innerHTML = `
+                <div class="message-content">${text}</div>
+                <div class="message-time">${time}</div>
+            `;
+            
+            // Insert before typing indicator
+            const typingIndicator = document.getElementById('typing-indicator');
+            container.insertBefore(messageDiv, typingIndicator);
+            
+            // Scroll to bottom
+            container.scrollTop = container.scrollHeight;
+        }
+    </script>
+</body>
+</html>
